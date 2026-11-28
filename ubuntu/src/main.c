@@ -431,6 +431,8 @@ static void on_about(GtkWidget *w, gpointer data)
         "TeraTerm Project の製品ではありません。");
     gtk_about_dialog_set_license_type(GTK_ABOUT_DIALOG(d),
                                       GTK_LICENSE_BSD);
+    gtk_about_dialog_set_logo_icon_name(GTK_ABOUT_DIALOG(d),
+                                        "tera-term-ubuntu");
     gtk_window_set_transient_for(GTK_WINDOW(d), GTK_WINDOW(a->win));
     gtk_dialog_run(GTK_DIALOG(d));
     gtk_widget_destroy(d);
@@ -595,6 +597,7 @@ static void on_activate(GtkApplication *gapp, gpointer data)
 int main(int argc, char **argv)
 {
     setlocale(LC_ALL, "");
+    gtk_window_set_default_icon_name("tera-term-ubuntu");
     GtkApplication *app = gtk_application_new(
         "com.github.teraterm.Ubuntu", G_APPLICATION_NON_UNIQUE);
     g_signal_connect(app, "activate", G_CALLBACK(on_activate), NULL);

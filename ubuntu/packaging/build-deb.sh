@@ -13,9 +13,12 @@ meson compile -C build-deb
 
 ROOT=packaging/root
 rm -rf "$ROOT" dist
-mkdir -p "$ROOT/usr/bin" "$ROOT/usr/share/applications" dist
+mkdir -p "$ROOT/usr/bin" "$ROOT/usr/share/applications" \
+         "$ROOT/usr/share/icons/hicolor/scalable/apps" dist
 cp build-deb/tera-term-ubuntu "$ROOT/usr/bin/"
 cp data/tera-term-ubuntu.desktop "$ROOT/usr/share/applications/"
+cp data/tera-term-ubuntu.svg \
+   "$ROOT/usr/share/icons/hicolor/scalable/apps/"
 cp -r packaging/DEBIAN "$ROOT/"
 sed -i "s/^Version:.*/Version: ${VERSION}/" "$ROOT/DEBIAN/control"
 sed -i "s/^Architecture:.*/Architecture: ${ARCH}/" "$ROOT/DEBIAN/control"

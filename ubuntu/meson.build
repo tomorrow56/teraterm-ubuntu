@@ -21,3 +21,5 @@ executable('tera-term-ubuntu',
 
 install_data('data/tera-term-ubuntu.desktop',
   install_dir : get_option('datadir') / 'applications')
+install_data('data/tera-term-ubuntu.svg',
+  install_dir : get_option('datadir') / 'icons/hicolor/scalable/apps')
