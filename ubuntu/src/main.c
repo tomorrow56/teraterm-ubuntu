@@ -183,9 +183,17 @@ static gboolean connect_ssh(App *a, const ConnParams *p)
     }
     argv[i++] = (char *)"-p";
     argv[i++] = port;
+    gchar *keyfile = NULL;
     if (p->keyfile != NULL) {
         argv[i++] = (char *)"-i";
-        argv[i++] = p->keyfile;
+        /* シェルを介さないので ~ や $HOME を自分で展開する */
+        if (p->keyfile[0] == '~') {
+            keyfile = g_build_filename(g_get_home_dir(),
+                                       p->keyfile + 1, NULL);
+        } else {
+            keyfile = g_strdup(p->keyfile);
+        }
+        argv[i++] = keyfile;
     }
     argv[i++] = p->host;
     argv[i] = NULL;
@@ -195,6 +203,7 @@ static gboolean connect_ssh(App *a, const ConnParams *p)
         G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD,
         NULL, NULL, NULL, -1, NULL,
         pty_spawn_cb, a);
+    g_free(keyfile);
     return TRUE;
 }
 
@@ -426,7 +435,7 @@ static void on_about(GtkWidget *w, gpointer data)
     App *a = data;
     GtkWidget *d = gtk_about_dialog_new();
     gtk_about_dialog_set_program_name(GTK_ABOUT_DIALOG(d), "Tera Term Ubuntu");
-    gtk_about_dialog_set_version(GTK_ABOUT_DIALOG(d), "0.3.2");
+    gtk_about_dialog_set_version(GTK_ABOUT_DIALOG(d), "0.3.3");
     gtk_about_dialog_set_comments(GTK_ABOUT_DIALOG(d),
         "GTK + VTE で実装した Ubuntu 向け端末エミュレータ。\n"
         "シリアル / SSH / Telnet / TCP に対応。\n"
