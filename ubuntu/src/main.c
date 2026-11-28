@@ -271,11 +271,14 @@ static void on_activate(GtkApplication *gapp, gpointer data)
 
     GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
-    GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL);
+    GtkWidget *hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     GtkWidget *term = vte_terminal_new();
     a->term = VTE_TERMINAL(term);
-    gtk_container_add(GTK_CONTAINER(sw), term);
-    gtk_box_pack_start(GTK_BOX(vbox), sw, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(hbox), term, TRUE, TRUE, 0);
+    GtkWidget *vbar = gtk_scrollbar_new(GTK_ORIENTATION_VERTICAL,
+        gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(term)));
+    gtk_box_pack_start(GTK_BOX(hbox), vbar, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(vbox), hbox, TRUE, TRUE, 0);
 
     vte_terminal_set_scrollback_lines(a->term, 10000);
     vte_terminal_set_scroll_on_output(a->term, FALSE);
