@@ -1,5 +1,5 @@
 project('tera-term-ubuntu', 'c',
-  version : '0.3.1',
+  version : '0.3.2',
   license : 'BSD-3-Clause',
   default_options : ['c_std=c11', 'warning_level=2'])
 

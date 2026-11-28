@@ -166,7 +166,8 @@ static gboolean connect_ssh(App *a, const ConnParams *p)
         g_error_free(err);
         return FALSE;
     }
-    vte_terminal_set_pty(a->term, a->pty);
+    /* pty は VTE に渡さない (渡すと VTE 側も書き込み入力が二重になる)。
+       入出力は FdSession 一本にする。 */
     vte_pty_set_size(a->pty,
         vte_terminal_get_row_count(a->term),
         vte_terminal_get_column_count(a->term), NULL);
@@ -425,7 +426,7 @@ static void on_about(GtkWidget *w, gpointer data)
     App *a = data;
     GtkWidget *d = gtk_about_dialog_new();
     gtk_about_dialog_set_program_name(GTK_ABOUT_DIALOG(d), "Tera Term Ubuntu");
-    gtk_about_dialog_set_version(GTK_ABOUT_DIALOG(d), "0.3.1");
+    gtk_about_dialog_set_version(GTK_ABOUT_DIALOG(d), "0.3.2");
     gtk_about_dialog_set_comments(GTK_ABOUT_DIALOG(d),
         "GTK + VTE で実装した Ubuntu 向け端末エミュレータ。\n"
         "シリアル / SSH / Telnet / TCP に対応。\n"
