@@ -41,3 +41,7 @@ TTXSamples/**/Release.*/
 *.map
 /gtags.files
 *.bak
+
+# Ubuntu port build outputs
+ubuntu/build*/
+ubuntu/packaging/root/

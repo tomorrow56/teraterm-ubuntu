@@ -1,0 +1,11 @@
+Package: tera-term-ubuntu
+Version: 0.1.0
+Section: net
+Priority: optional
+Architecture: amd64
+Depends: libgtk-3-0, libvte-2.91-0, openssh-client
+Maintainer: tomorrow56
+Description: Tera Term for Ubuntu - serial / SSH / Telnet terminal emulator
+ A GTK + VTE reimplementation of Tera Term's core use cases for Ubuntu.
+ Supports serial ports, SSH (via system ssh), Telnet and raw TCP.
+ Not a product of the TeraTerm Project.

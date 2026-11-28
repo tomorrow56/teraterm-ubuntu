@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Tera Term Ubuntu
+Comment=Terminal emulator (serial / SSH / Telnet)
+Exec=tera-term-ubuntu
+Terminal=false
+Type=Application
+Categories=System;TerminalEmulator;
