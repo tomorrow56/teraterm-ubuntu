@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'ubuntu/**'
+      - '!ubuntu/dist/**'
       - '.github/workflows/build-ubuntu-deb.yml'
 
 jobs:
