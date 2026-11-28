@@ -30,6 +30,8 @@ struct FdSession {
     gboolean     telnet;
     TelState     tel_state;
     guint8       tel_cmd;
+    FdCloseCb    on_close;
+    gpointer     on_close_data;
 };
 
 static void fd_write_all(FdSession *s, const void *buf, gsize len)
@@ -202,6 +204,15 @@ void fd_session_close(FdSession *s)
         close(s->write_fd);
     }
     s->write_fd = -1;
+    if (s->on_close != NULL) {
+        s->on_close(s->on_close_data);
+    }
+}
+
+void fd_session_set_on_close(FdSession *s, FdCloseCb cb, gpointer data)
+{
+    s->on_close = cb;
+    s->on_close_data = data;
 }
 
 void fd_session_free(FdSession *s)

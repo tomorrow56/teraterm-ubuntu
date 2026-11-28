@@ -12,7 +12,12 @@ typedef struct {
     FdSession            *fd_sess;
     ConnParams            conn;
     gboolean              connected;
+    gboolean              want_serial;   /* シリアル接続を維持したいか */
+    guint                 reconnect_src; /* 再接続タイマー */
+    guint                 reconnect_try;
 } App;
+
+static gboolean serial_reconnect_cb(gpointer data);
 
 static void set_status(App *a, const char *msg)
 {
@@ -21,11 +26,61 @@ static void set_status(App *a, const char *msg)
 
 static void session_disconnect(App *a)
 {
+    /* 再接続タイマーと自動再接続を先に止めてから fd を閉じる */
+    a->want_serial = FALSE;
+    if (a->reconnect_src != 0) {
+        g_source_remove(a->reconnect_src);
+        a->reconnect_src = 0;
+    }
     if (a->fd_sess != NULL) {
         fd_session_free(a->fd_sess);
         a->fd_sess = NULL;
     }
     a->connected = FALSE;
+}
+
+/* シリアルの fd が切れたとき: want_serial なら再接続タイマーを起動 */
+static void on_fd_closed(gpointer data)
+{
+    App *a = data;
+    if (a->want_serial && a->conn.type == CONN_SERIAL &&
+        a->reconnect_src == 0) {
+        a->reconnect_try = 0;
+        set_status(a, "シリアル切断 — 再接続を待っています…");
+        a->reconnect_src = g_timeout_add(500, serial_reconnect_cb, a);
+    } else {
+        a->connected = FALSE;
+    }
+}
+
+static gboolean serial_reconnect_cb(gpointer data)
+{
+    App *a = data;
+    if (!a->want_serial || a->conn.type != CONN_SERIAL) {
+        a->reconnect_src = 0;
+        return G_SOURCE_REMOVE;
+    }
+    int fd = serial_open(a->conn.device, a->conn.baud, a->conn.data_bits,
+                         a->conn.parity, a->conn.stop_bits, NULL);
+    if (fd >= 0) {
+        a->fd_sess = fd_session_new(a->term, fd, fd, FALSE);
+        fd_session_set_on_close(a->fd_sess, on_fd_closed, a);
+        a->connected = TRUE;
+        a->reconnect_src = 0;
+        gchar *msg = g_strdup_printf("シリアル: %s (%u bps) — 再接続しました",
+                                     a->conn.device, a->conn.baud);
+        set_status(a, msg);
+        g_free(msg);
+        return G_SOURCE_REMOVE;
+    }
+    a->reconnect_try++;
+    if (a->reconnect_try % 20 == 0) { /* 10 秒ごとに表示更新 */
+        gchar *msg = g_strdup_printf("シリアル切断 — 再接続を待っています… (%u 秒)",
+                                     a->reconnect_try / 2);
+        set_status(a, msg);
+        g_free(msg);
+    }
+    return G_SOURCE_CONTINUE;
 }
 
 static void show_error(App *a, const char *msg)
@@ -122,6 +177,7 @@ static void on_new_connection(GtkButton *b, gpointer data)
         } else {
             a->fd_sess = fd_session_new(a->term, fd, fd,
                                         p.type == CONN_TELNET);
+            fd_session_set_on_close(a->fd_sess, on_fd_closed, a);
             a->connected = TRUE;
             msg = g_strdup_printf("%s: %s:%u",
                 p.type == CONN_TELNET ? "Telnet" : "TCP", p.host, p.port);
@@ -137,7 +193,9 @@ static void on_new_connection(GtkButton *b, gpointer data)
             g_error_free(err);
         } else {
             a->fd_sess = fd_session_new(a->term, fd, fd, FALSE);
+            fd_session_set_on_close(a->fd_sess, on_fd_closed, a);
             a->connected = TRUE;
+            a->want_serial = TRUE;
             msg = g_strdup_printf("シリアル: %s (%u bps)",
                                   p.device, p.baud);
             set_status(a, msg);

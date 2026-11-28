@@ -9,12 +9,133 @@ typedef struct {
     GtkWidget *user;
     GtkWidget *keyfile;
     /* Serial */
-    GtkWidget *device;
-    GtkWidget *baud;
-    GtkWidget *data_bits;
-    GtkWidget *parity;
-    GtkWidget *stop_bits;
+    GtkWidget *device;    /* GtkEntry + 検出メニュー */
+    GtkWidget *baud;      /* Pick */
+    GtkWidget *data_bits; /* Pick */
+    GtkWidget *parity;    /* Pick */
+    GtkWidget *stop_bits; /* Pick */
 } Dlg;
+
+/* ---- クリックで開いて、もう一度クリックで確定するメニューボタン ---- */
+
+typedef struct {
+    GtkLabel   *label;
+    GtkPopover *pop;
+    int         idx;
+    GPtrArray  *texts;
+} Pick;
+
+static void on_pick_row(GtkListBox *box, GtkListBoxRow *row, gpointer data)
+{
+    (void)box;
+    Pick *p = data;
+    p->idx = gtk_list_box_row_get_index(row);
+    GtkWidget *child = gtk_bin_get_child(GTK_BIN(row));
+    gtk_label_set_text(p->label, gtk_label_get_text(GTK_LABEL(child)));
+    gtk_popover_popdown(p->pop);
+}
+
+static void pick_free(gpointer data)
+{
+    Pick *p = data;
+    g_ptr_array_free(p->texts, TRUE);
+    g_free(p);
+}
+
+/* items: 表示文字列の配列。戻り値のボタンからは pick_index() で選択番号を取る。 */
+static GtkWidget *pick_new(const char *const *items, int n, int active)
+{
+    Pick *p = g_new0(Pick, 1);
+    p->idx = active;
+    p->texts = g_ptr_array_new_with_free_func(g_free);
+
+    GtkWidget *btn = gtk_menu_button_new();
+    gtk_widget_set_hexpand(btn, TRUE);
+
+    GtkWidget *inbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    GtkWidget *label = gtk_label_new(items[active]);
+    p->label = GTK_LABEL(label);
+    gtk_widget_set_halign(label, GTK_ALIGN_START);
+    gtk_widget_set_hexpand(label, TRUE);
+    gtk_box_pack_start(GTK_BOX(inbox), label, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(inbox),
+        gtk_image_new_from_icon_name("pan-down-symbolic", GTK_ICON_SIZE_MENU),
+        FALSE, FALSE, 0);
+    gtk_container_add(GTK_CONTAINER(btn), inbox);
+
+    GtkWidget *pop = gtk_popover_new(btn);
+    p->pop = GTK_POPOVER(pop);
+    GtkWidget *list = gtk_list_box_new();
+    for (int i = 0; i < n; i++) {
+        g_ptr_array_add(p->texts, g_strdup(items[i]));
+        GtkWidget *l = gtk_label_new(items[i]);
+        gtk_widget_set_halign(l, GTK_ALIGN_START);
+        gtk_container_set_border_width(GTK_CONTAINER(l), 4);
+        GtkWidget *row = gtk_list_box_row_new();
+        gtk_container_add(GTK_CONTAINER(row), l);
+        gtk_list_box_insert(GTK_LIST_BOX(list), row, -1);
+    }
+    gtk_container_add(GTK_CONTAINER(pop), list);
+    gtk_widget_show_all(list);
+    g_signal_connect(list, "row-activated", G_CALLBACK(on_pick_row), p);
+    gtk_menu_button_set_popover(GTK_MENU_BUTTON(btn), pop);
+
+    g_object_set_data_full(G_OBJECT(btn), "pick", p, pick_free);
+    return btn;
+}
+
+static int pick_index(GtkWidget *btn)
+{
+    Pick *p = g_object_get_data(G_OBJECT(btn), "pick");
+    return p->idx;
+}
+
+/* ---- シリアルデバイス: 入力欄 + 検出メニュー ---- */
+
+static void on_device_pick(GtkListBox *box, GtkListBoxRow *row, gpointer data)
+{
+    (void)box;
+    GtkEntry *e = GTK_ENTRY(data);
+    GtkWidget *child = gtk_bin_get_child(GTK_BIN(row));
+    gtk_entry_set_text(e, gtk_label_get_text(GTK_LABEL(child)));
+    GtkWidget *pop = gtk_widget_get_ancestor(GTK_WIDGET(box), GTK_TYPE_POPOVER);
+    if (pop != NULL) {
+        gtk_popover_popdown(GTK_POPOVER(pop));
+    }
+}
+
+static GtkWidget *device_row(const char *initial)
+{
+    GtkWidget *hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    GtkWidget *e = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(e), initial);
+    gtk_widget_set_hexpand(e, TRUE);
+    gtk_box_pack_start(GTK_BOX(hbox), e, TRUE, TRUE, 0);
+
+    GtkWidget *btn = gtk_menu_button_new();
+    gtk_button_set_image(GTK_BUTTON(btn),
+        gtk_image_new_from_icon_name("pan-down-symbolic", GTK_ICON_SIZE_MENU));
+    GtkWidget *pop = gtk_popover_new(btn);
+    GtkWidget *list = gtk_list_box_new();
+    gchar **devs = serial_list_devices();
+    for (gchar **p = devs; *p != NULL; p++) {
+        GtkWidget *l = gtk_label_new(*p);
+        gtk_widget_set_halign(l, GTK_ALIGN_START);
+        gtk_container_set_border_width(GTK_CONTAINER(l), 4);
+        GtkWidget *row = gtk_list_box_row_new();
+        gtk_container_add(GTK_CONTAINER(row), l);
+        gtk_list_box_insert(GTK_LIST_BOX(list), row, -1);
+    }
+    g_strfreev(devs);
+    gtk_container_add(GTK_CONTAINER(pop), list);
+    gtk_widget_show_all(list);
+    g_signal_connect(list, "row-activated", G_CALLBACK(on_device_pick), e);
+    gtk_menu_button_set_popover(GTK_MENU_BUTTON(btn), pop);
+    gtk_box_pack_start(GTK_BOX(hbox), btn, FALSE, FALSE, 0);
+
+    g_object_set_data(G_OBJECT(hbox), "entry", e);
+    return hbox;
+}
 
 static GtkWidget *add_row(GtkGrid *g, int row, const char *label, GtkWidget *w)
 {
@@ -67,53 +188,34 @@ static GtkGrid *serial_page(Dlg *d, const ConnParams *last)
     gtk_grid_set_column_spacing(g, 8);
     gtk_container_set_border_width(GTK_CONTAINER(g), 12);
 
-    d->device = gtk_combo_box_text_new_with_entry();
-    gchar **devs = serial_list_devices();
-    for (gchar **p = devs; *p != NULL; p++) {
-        gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(d->device), *p);
-    }
-    g_strfreev(devs);
-    GtkWidget *de = gtk_bin_get_child(GTK_BIN(d->device));
-    gtk_entry_set_text(GTK_ENTRY(de),
-                       last->device != NULL ? last->device : "/dev/ttyUSB0");
+    d->device = device_row(last->device != NULL ? last->device
+                                                : "/dev/ttyUSB0");
     add_row(g, 0, "デバイス:", d->device);
 
-    d->baud = gtk_combo_box_text_new();
     static const char *const bauds[] = {
         "9600", "19200", "38400", "57600", "115200",
         "230400", "460800", "921600",
     };
     int active = 4;
     for (int i = 0; i < 8; i++) {
-        gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(d->baud), bauds[i]);
         if ((guint)g_ascii_strtoull(bauds[i], NULL, 10) == last->baud) {
             active = i;
         }
     }
-    gtk_combo_box_set_active(GTK_COMBO_BOX(d->baud), active);
+    d->baud = pick_new(bauds, 8, active);
     add_row(g, 1, "ボーレート:", d->baud);
 
-    d->data_bits = gtk_combo_box_text_new();
-    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(d->data_bits), "8");
-    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(d->data_bits), "7");
-    gtk_combo_box_set_active(GTK_COMBO_BOX(d->data_bits),
-                             last->data_bits == 7 ? 1 : 0);
+    static const char *const bits[] = {"8", "7"};
+    d->data_bits = pick_new(bits, 2, last->data_bits == 7 ? 1 : 0);
     add_row(g, 2, "データ長:", d->data_bits);
 
-    d->parity = gtk_combo_box_text_new();
-    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(d->parity), "なし");
-    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(d->parity), "偶数");
-    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(d->parity), "奇数");
-    gtk_combo_box_set_active(GTK_COMBO_BOX(d->parity),
-                             last->parity == 'E' ? 1 :
-                             last->parity == 'O' ? 2 : 0);
+    static const char *const par[] = {"なし", "偶数", "奇数"};
+    d->parity = pick_new(par, 3, last->parity == 'E' ? 1 :
+                                 last->parity == 'O' ? 2 : 0);
     add_row(g, 3, "パリティ:", d->parity);
 
-    d->stop_bits = gtk_combo_box_text_new();
-    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(d->stop_bits), "1");
-    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(d->stop_bits), "2");
-    gtk_combo_box_set_active(GTK_COMBO_BOX(d->stop_bits),
-                             last->stop_bits == 2 ? 1 : 0);
+    static const char *const stops[] = {"1", "2"};
+    d->stop_bits = pick_new(stops, 2, last->stop_bits == 2 ? 1 : 0);
     add_row(g, 4, "ストップビット:", d->stop_bits);
     return g;
 }
@@ -165,18 +267,16 @@ gboolean connect_dialog_run(GtkWindow *parent, ConnParams *out)
         const gchar *page = gtk_stack_get_visible_child_name(GTK_STACK(d.stack));
         if (g_strcmp0(page, "serial") == 0) {
             out->type = CONN_SERIAL;
-            out->device = g_strdup(gtk_entry_get_text(
-                GTK_ENTRY(gtk_bin_get_child(GTK_BIN(d.device)))));
-            gchar *b = gtk_combo_box_text_get_active_text(
-                GTK_COMBO_BOX_TEXT(d.baud));
-            out->baud = (guint)g_ascii_strtoull(b, NULL, 10);
-            g_free(b);
-            out->data_bits =
-                gtk_combo_box_get_active(GTK_COMBO_BOX(d.data_bits)) == 1 ? 7 : 8;
-            int pi = gtk_combo_box_get_active(GTK_COMBO_BOX(d.parity));
+            GtkWidget *de = g_object_get_data(G_OBJECT(d.device), "entry");
+            out->device = g_strdup(gtk_entry_get_text(GTK_ENTRY(de)));
+            static const guint baud_vals[] = {
+                9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600,
+            };
+            out->baud = baud_vals[pick_index(d.baud)];
+            out->data_bits = pick_index(d.data_bits) == 1 ? 7 : 8;
+            int pi = pick_index(d.parity);
             out->parity = pi == 1 ? 'E' : pi == 2 ? 'O' : 'N';
-            out->stop_bits =
-                gtk_combo_box_get_active(GTK_COMBO_BOX(d.stop_bits)) == 1 ? 2 : 1;
+            out->stop_bits = pick_index(d.stop_bits) == 1 ? 2 : 1;
         } else {
             int idx = g_strcmp0(page, "telnet") == 0 ? 1 :
                       g_strcmp0(page, "tcp") == 0 ? 2 : 0;

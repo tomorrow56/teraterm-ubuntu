@@ -45,4 +45,8 @@ FdSession *fd_session_new(VteTerminal *term, int read_fd, int write_fd,
 void       fd_session_close(FdSession *s);
 void       fd_session_free(FdSession *s);
 
+/* 切断時コールバック (fd_session_close 内から呼ばれる) */
+typedef void (*FdCloseCb)(gpointer data);
+void       fd_session_set_on_close(FdSession *s, FdCloseCb cb, gpointer data);
+
 #endif /* SESSION_H */
