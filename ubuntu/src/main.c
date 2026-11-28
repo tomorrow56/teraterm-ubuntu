@@ -198,11 +198,18 @@ static gboolean connect_ssh(App *a, const ConnParams *p)
     argv[i++] = p->host;
     argv[i] = NULL;
 
+    /* 自前 pty では TERM が自動設定されない (GUI 起動では環境に無い) ので
+       明示する。無いとリモートが dumb 端末扱いになり表示が壊れる。 */
+    char **envv = g_get_environ();
+    envv = g_environ_setenv(envv, "TERM", "xterm-256color", TRUE);
+    envv = g_environ_setenv(envv, "COLORTERM", "truecolor", TRUE);
+
     attach_fd_session(a, vte_pty_get_fd(a->pty), FALSE);
-    vte_pty_spawn_async(a->pty, g_get_home_dir(), argv, NULL,
+    vte_pty_spawn_async(a->pty, g_get_home_dir(), argv, envv,
         G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD,
         NULL, NULL, NULL, -1, NULL,
         pty_spawn_cb, a);
+    g_strfreev(envv);
     g_free(keyfile);
     return TRUE;
 }
@@ -435,7 +442,7 @@ static void on_about(GtkWidget *w, gpointer data)
     App *a = data;
     GtkWidget *d = gtk_about_dialog_new();
     gtk_about_dialog_set_program_name(GTK_ABOUT_DIALOG(d), "Tera Term Ubuntu");
-    gtk_about_dialog_set_version(GTK_ABOUT_DIALOG(d), "0.3.3");
+    gtk_about_dialog_set_version(GTK_ABOUT_DIALOG(d), "0.3.4");
     gtk_about_dialog_set_comments(GTK_ABOUT_DIALOG(d),
         "GTK + VTE で実装した Ubuntu 向け端末エミュレータ。\n"
         "シリアル / SSH / Telnet / TCP に対応。\n"

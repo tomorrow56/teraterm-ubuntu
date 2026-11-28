@@ -171,6 +171,45 @@ static GtkWidget *entry(const char *text)
     return e;
 }
 
+/* 秘密鍵ファイル選択 */
+static void on_keyfile_browse(GtkButton *b, gpointer data)
+{
+    (void)b;
+    GtkEntry *e = GTK_ENTRY(data);
+    GtkWidget *d = gtk_file_chooser_dialog_new(
+        "秘密鍵の選択", GTK_WINDOW(gtk_widget_get_toplevel(GTK_WIDGET(e))),
+        GTK_FILE_CHOOSER_ACTION_OPEN,
+        "_キャンセル", GTK_RESPONSE_CANCEL,
+        "_開く", GTK_RESPONSE_ACCEPT, NULL);
+    GtkFileFilter *f = gtk_file_filter_new();
+    gtk_file_filter_set_name(f, "SSH 秘密鍵");
+    gtk_file_filter_add_pattern(f, "id_*");
+    gtk_file_filter_add_pattern(f, "*.pem");
+    gtk_file_filter_add_pattern(f, "*.key");
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
+        gchar *path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));
+        gtk_entry_set_text(e, path);
+        g_free(path);
+    }
+    gtk_widget_destroy(d);
+}
+
+static GtkWidget *keyfile_row(GtkEntry **entry_out)
+{
+    GtkWidget *hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    GtkWidget *e = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(e), "~/.ssh/id_ed25519 など");
+    gtk_widget_set_hexpand(e, TRUE);
+    gtk_box_pack_start(GTK_BOX(hbox), e, TRUE, TRUE, 0);
+    GtkWidget *b = gtk_button_new_with_label("参照…");
+    g_signal_connect(b, "clicked", G_CALLBACK(on_keyfile_browse), e);
+    gtk_box_pack_start(GTK_BOX(hbox), b, FALSE, FALSE, 0);
+    g_object_set_data(G_OBJECT(hbox), "entry", e);
+    *entry_out = GTK_ENTRY(e);
+    return hbox;
+}
+
 static GtkGrid *net_page(Dlg *d, int idx, guint16 defport, gboolean ssh,
                          const ConnParams *last)
 {
@@ -190,7 +229,8 @@ static GtkGrid *net_page(Dlg *d, int idx, guint16 defport, gboolean ssh,
     if (ssh) {
         d->user = entry(last->user);
         add_row(g, 2, "ユーザー名:", d->user);
-        d->keyfile = entry(NULL);
+        GtkEntry *ke;
+        d->keyfile = keyfile_row(&ke);
         add_row(g, 3, "秘密鍵 (-i):", d->keyfile);
     }
     return g;
@@ -302,7 +342,8 @@ gboolean connect_dialog_run(GtkWindow *parent, ConnParams *out)
                 GTK_SPIN_BUTTON(d.port[idx]));
             if (out->type == CONN_SSH) {
                 const char *u = gtk_entry_get_text(GTK_ENTRY(d.user));
-                const char *k = gtk_entry_get_text(GTK_ENTRY(d.keyfile));
+                GtkWidget *ke = g_object_get_data(G_OBJECT(d.keyfile), "entry");
+                const char *k = gtk_entry_get_text(GTK_ENTRY(ke));
                 out->user = (*u != '\0') ? g_strdup(u) : NULL;
                 out->keyfile = (*k != '\0') ? g_strdup(k) : NULL;
             }
