@@ -18,6 +18,19 @@ typedef struct {
 
 /* ---- クリックで開いて、もう一度クリックで確定するメニューボタン ---- */
 
+/* リストを高さ制限付きのスクロールウインドウで包む */
+static GtkWidget *scroll_wrap(GtkWidget *list)
+{
+    GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw),
+        GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(sw), 300);
+    gtk_scrolled_window_set_propagate_natural_height(
+        GTK_SCROLLED_WINDOW(sw), TRUE);
+    gtk_container_add(GTK_CONTAINER(sw), list);
+    return sw;
+}
+
 typedef struct {
     GtkLabel   *label;
     GtkPopover *pop;
@@ -75,8 +88,9 @@ static GtkWidget *pick_new(const char *const *items, int n, int active)
         gtk_container_add(GTK_CONTAINER(row), l);
         gtk_list_box_insert(GTK_LIST_BOX(list), row, -1);
     }
-    gtk_container_add(GTK_CONTAINER(pop), list);
-    gtk_widget_show_all(list);
+    GtkWidget *wrapped = scroll_wrap(list);
+    gtk_container_add(GTK_CONTAINER(pop), wrapped);
+    gtk_widget_show_all(wrapped);
     g_signal_connect(list, "row-activated", G_CALLBACK(on_pick_row), p);
     gtk_menu_button_set_popover(GTK_MENU_BUTTON(btn), pop);
 
@@ -127,8 +141,9 @@ static GtkWidget *device_row(const char *initial)
         gtk_list_box_insert(GTK_LIST_BOX(list), row, -1);
     }
     g_strfreev(devs);
-    gtk_container_add(GTK_CONTAINER(pop), list);
-    gtk_widget_show_all(list);
+    GtkWidget *wrapped = scroll_wrap(list);
+    gtk_container_add(GTK_CONTAINER(pop), wrapped);
+    gtk_widget_show_all(wrapped);
     g_signal_connect(list, "row-activated", G_CALLBACK(on_device_pick), e);
     gtk_menu_button_set_popover(GTK_MENU_BUTTON(btn), pop);
     gtk_box_pack_start(GTK_BOX(hbox), btn, FALSE, FALSE, 0);
