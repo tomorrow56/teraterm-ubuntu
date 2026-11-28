@@ -11,12 +11,14 @@ Windows 版のソースを移植したものではなく、GTK + VTE で新規�
 | 機能 | 内容 |
 |---|---|
 | 接続 | SSH (システムの `ssh` を使用、ユーザー名・ポート・秘密鍵指定) / Telnet (最小限の IAC ネゴシエーション) / 生 TCP / シリアルポート (`/dev/ttyUSB*` 等、ボーレート・データ長・パリティ・ストップビット) |
-| 端末 | VTE による VT100/xterm 互換 (256 色、代替画面、スクロールバック 10000 行) |
-| 操作 | Ctrl+Shift+C/V でコピー/貼り付け、マウス自動非表示 |
-| 設定 | 前回使った接続先を `~/.config/tera-term-ubuntu/config.ini` に保存 |
+| 端末 | VTE による VT100/xterm 互換 (256 色、代替画面、スクロールバック 10000 行、縦スクロールバー) |
+| 操作 | Tera Term 風メニューバー (ファイル/編集/設定/コントロール/ヘルプ)、Ctrl+Shift+C/V でコピー/貼り付け、マウス自動非表示 |
+| ログ | 「ログ記録」で受信データをファイルに保存 (SSH/Telnet/TCP/シリアル全対応) |
+| シリアル | 切断時の自動再接続、Break 送信 (コントロールメニュー) |
+| 設定 | 前回使った接続先とフォントを `~/.config/tera-term-ubuntu/config.ini` に保存 |
 
 まだないもの: TTL マクロ、X/Y/ZMODEM などのファイル転送、
-文字コード変換 (現在 UTF-8 固定)、接続リスト (ttpmenu 相当)、ログ保存。
+文字コード変換 (現在 UTF-8 固定)、接続リスト (ttpmenu 相当)。
 
 ## ビルド (Ubuntu 22.04 / 24.04)
 
@@ -52,10 +54,11 @@ ubuntu/
 
 ## 設計メモ
 
-- SSH/Telnet の系統は 2 通りあります。SSH は VTE の pty に `ssh`
-  コマンドを直接 spawn するので、パスワード入力・ホスト鍵確認・
-  ControlMaster など `ssh` の機能がそのまま使えます。
-- Telnet / 生 TCP / シリアルは pty を介さず、fd を `FdSession` で
-  VTE に直結しています (キー入力 → fd 書き込み、fd 受信 → `vte_terminal_feed`)。
+- すべての接続が `FdSession` (fd ↔ VTE のブリッジ) です。
+  キー入力 → fd 書き込み、fd 受信 → `vte_terminal_feed`。
+- SSH は自前の `VtePty` に `ssh` コマンドを spawn し、その pty マスター
+  を fd セッションにするので、パスワード入力・ホスト鍵確認などがそのまま
+  使え、受信ログも他の接続と同じ仕組みで取れます。
+- Telnet / 生 TCP はソケット fd、シリアルは termios 設定したデバイス fd。
 - シリアル受信はノンブロッキング fd + `g_io_add_watch` で、
   スレッドは使っていません。

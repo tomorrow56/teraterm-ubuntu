@@ -32,6 +32,7 @@ struct FdSession {
     guint8       tel_cmd;
     FdCloseCb    on_close;
     gpointer     on_close_data;
+    FILE        *logf;
 };
 
 static void fd_write_all(FdSession *s, const void *buf, gsize len)
@@ -131,6 +132,10 @@ static gboolean on_readable(GIOChannel *ch, GIOCondition cond, gpointer data)
         do {
             GError *e = NULL;
             st = g_io_channel_read_chars(ch, buf, sizeof(buf), &n, &e);
+            if (n > 0 && s->logf != NULL) {
+                fwrite(buf, 1, n, s->logf);
+                fflush(s->logf);
+            }
             if (n > 0) {
                 if (s->telnet) {
                     telnet_feed(s, buf, n);
@@ -213,6 +218,16 @@ void fd_session_set_on_close(FdSession *s, FdCloseCb cb, gpointer data)
 {
     s->on_close = cb;
     s->on_close_data = data;
+}
+
+void fd_session_set_log(FdSession *s, FILE *f)
+{
+    s->logf = f;
+}
+
+int fd_session_fd(FdSession *s)
+{
+    return s->write_fd;
 }
 
 void fd_session_free(FdSession *s)

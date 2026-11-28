@@ -52,9 +52,41 @@ void config_load_last(ConnParams *p)
     g_free(path);
 }
 
+gchar *config_load_font(void)
+{
+    gchar *path = config_path();
+    GKeyFile *kf = g_key_file_new();
+    gchar *font = NULL;
+    if (g_key_file_load_from_file(kf, path, G_KEY_FILE_NONE, NULL)) {
+        font = g_key_file_get_string(kf, "ui", "font", NULL);
+    }
+    g_key_file_free(kf);
+    g_free(path);
+    return font;
+}
+
+void config_save_font(const char *font)
+{
+    gchar *path = config_path();
+    GKeyFile *kf = g_key_file_new();
+    g_key_file_load_from_file(kf, path, G_KEY_FILE_NONE, NULL);
+    g_key_file_set_string(kf, "ui", "font", font);
+    gchar *dir = g_path_get_dirname(path);
+    g_mkdir_with_parents(dir, 0700);
+    gchar *data = g_key_file_to_data(kf, NULL, NULL);
+    g_file_set_contents(path, data, -1, NULL);
+    g_free(data);
+    g_free(dir);
+    g_free(path);
+    g_key_file_free(kf);
+}
+
 void config_save_last(const ConnParams *p)
 {
+    /* 既存の設定 (フォント等) を消さないよう、まず読み込んでから更新する */
+    gchar *path = config_path();
     GKeyFile *kf = g_key_file_new();
+    g_key_file_load_from_file(kf, path, G_KEY_FILE_NONE, NULL);
     g_key_file_set_integer(kf, "last", "type", (int)p->type);
     if (p->host != NULL) {
         g_key_file_set_string(kf, "last", "host", p->host);
@@ -68,7 +100,6 @@ void config_save_last(const ConnParams *p)
     }
     g_key_file_set_integer(kf, "last", "baud", (int)p->baud);
 
-    gchar *path = config_path();
     gchar *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0700);
     gchar *data = g_key_file_to_data(kf, NULL, NULL);
