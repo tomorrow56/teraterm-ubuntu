@@ -181,12 +181,20 @@ static void on_keyfile_browse(GtkButton *b, gpointer data)
         GTK_FILE_CHOOSER_ACTION_OPEN,
         "_キャンセル", GTK_RESPONSE_CANCEL,
         "_開く", GTK_RESPONSE_ACCEPT, NULL);
+    gtk_file_chooser_set_show_hidden(GTK_FILE_CHOOSER(d), TRUE);
+    gchar *ssh_dir = g_build_filename(g_get_home_dir(), ".ssh", NULL);
+    gtk_file_chooser_add_shortcut_folder(GTK_FILE_CHOOSER(d), ssh_dir, NULL);
+    g_free(ssh_dir);
     GtkFileFilter *f = gtk_file_filter_new();
     gtk_file_filter_set_name(f, "SSH 秘密鍵");
     gtk_file_filter_add_pattern(f, "id_*");
     gtk_file_filter_add_pattern(f, "*.pem");
     gtk_file_filter_add_pattern(f, "*.key");
     gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    GtkFileFilter *all = gtk_file_filter_new();
+    gtk_file_filter_set_name(all, "すべてのファイル");
+    gtk_file_filter_add_pattern(all, "*");
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), all);
     if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
         gchar *path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));
         gtk_entry_set_text(e, path);
