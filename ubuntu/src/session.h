@@ -7,7 +7,7 @@
 typedef enum {
     CONN_SSH,
     CONN_TELNET,
-    CONN_TCP,
+    CONN_LOCAL,
     CONN_SERIAL,
 } ConnType;
 

@@ -1,6 +1,6 @@
 # Tera Term Ubuntu
 
-**Tera Term の Ubuntu 版です。** シリアル通信・SSH・Telnet・TCP が Ubuntu で使える端末アプリです。GTK + VTE で新規に実装しています (Windows 版のソースを移植したものではありません)。
+**Tera Term の Ubuntu 版です。** シリアル通信・SSH・Telnet・ローカルシェルが Ubuntu で使える端末アプリです。GTK + VTE で新規に実装しています (Windows 版のソースを移植したものではありません)。
 
 > **Tera Term Ubuntu は、[teraterm-mac/teraterm-mac](https://github.com/teraterm-mac/teraterm-mac) (TeraTermProject/teraterm の fork) を fork し、Ubuntu 向けに作り直したものです。** Windows 版を開発している TeraTerm Project の製品ではありません。
 >
@@ -22,7 +22,7 @@ sudo apt install ./tera-term-ubuntu_<版>_amd64.deb
 
 | 機能 | 内容 |
 |---|---|
-| 接続 | シリアルポート / SSH (システムの `ssh` を使用、ユーザー名・ポート・秘密鍵指定) / Telnet / 生 TCP |
+| 接続 | シリアルポート / SSH (システムの `ssh` を使用、ユーザー名・ポート・秘密鍵指定) / Telnet / ローカルシェル。複数接続はタブで切り替え |
 | 端末 | VTE による VT100/xterm 互換 (256 色・TrueColor、スクロールバック 10000 行、縦スクロールバー) |
 | メニュー | Tera Term 風メニューバー (ファイル/編集/設定/コントロール/ヘルプ) |
 | ログ | 受信データをファイルに保存 (全接続種別) |

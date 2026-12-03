@@ -3,9 +3,9 @@
 
 typedef struct {
     GtkWidget *stack;
-    /* SSH / Telnet / TCP 共通 */
-    GtkWidget *host[3];
-    GtkWidget *port[3];
+    /* SSH / Telnet 共通 */
+    GtkWidget *host[2];
+    GtkWidget *port[2];
     GtkWidget *user;
     GtkWidget *keyfile;
     /* Serial */
@@ -29,6 +29,15 @@ static GtkWidget *scroll_wrap(GtkWidget *list)
         GTK_SCROLLED_WINDOW(sw), TRUE);
     gtk_container_add(GTK_CONTAINER(sw), list);
     return sw;
+}
+
+/* GtkLabel に GtkContainer の border_width は使えないのでマージンで余白を取る */
+static void label_pad(GtkWidget *l)
+{
+    gtk_widget_set_margin_start(l, 6);
+    gtk_widget_set_margin_end(l, 6);
+    gtk_widget_set_margin_top(l, 4);
+    gtk_widget_set_margin_bottom(l, 4);
 }
 
 typedef struct {
@@ -83,7 +92,7 @@ static GtkWidget *pick_new(const char *const *items, int n, int active)
         g_ptr_array_add(p->texts, g_strdup(items[i]));
         GtkWidget *l = gtk_label_new(items[i]);
         gtk_widget_set_halign(l, GTK_ALIGN_START);
-        gtk_container_set_border_width(GTK_CONTAINER(l), 4);
+        label_pad(l);
         GtkWidget *row = gtk_list_box_row_new();
         gtk_container_add(GTK_CONTAINER(row), l);
         gtk_list_box_insert(GTK_LIST_BOX(list), row, -1);
@@ -135,7 +144,7 @@ static GtkWidget *device_row(const char *initial)
     for (gchar **p = devs; *p != NULL; p++) {
         GtkWidget *l = gtk_label_new(*p);
         gtk_widget_set_halign(l, GTK_ALIGN_START);
-        gtk_container_set_border_width(GTK_CONTAINER(l), 4);
+        label_pad(l);
         GtkWidget *row = gtk_list_box_row_new();
         gtk_container_add(GTK_CONTAINER(row), l);
         gtk_list_box_insert(GTK_LIST_BOX(list), row, -1);
@@ -244,6 +253,19 @@ static GtkGrid *net_page(Dlg *d, int idx, guint16 defport, gboolean ssh,
     return g;
 }
 
+/* ローカルシェルページ: 設定項目は無く、ログインシェルをそのまま起動する */
+static GtkGrid *local_page(Dlg *d)
+{
+    (void)d;
+    GtkGrid *g = GTK_GRID(gtk_grid_new());
+    gtk_container_set_border_width(GTK_CONTAINER(g), 12);
+    GtkWidget *l = gtk_label_new(
+        "このコンピュータのログインシェルを起動します。");
+    gtk_widget_set_halign(l, GTK_ALIGN_START);
+    gtk_grid_attach(g, l, 0, 0, 1, 1);
+    return g;
+}
+
 static GtkGrid *serial_page(Dlg *d, const ConnParams *last)
 {
     GtkGrid *g = GTK_GRID(gtk_grid_new());
@@ -306,13 +328,13 @@ gboolean connect_dialog_run(GtkWindow *parent, ConnParams *out)
     gtk_stack_add_titled(GTK_STACK(d.stack),
         GTK_WIDGET(net_page(&d, 1, 23, FALSE, &last)), "telnet", "Telnet");
     gtk_stack_add_titled(GTK_STACK(d.stack),
-        GTK_WIDGET(net_page(&d, 2, 23, FALSE, &last)), "tcp", "TCP (生)");
+        GTK_WIDGET(local_page(&d)), "local", "ローカル");
     gtk_stack_add_titled(GTK_STACK(d.stack),
         GTK_WIDGET(serial_page(&d, &last)), "serial", "シリアル");
 
     switch (last.type) {
     case CONN_TELNET: gtk_stack_set_visible_child_name(GTK_STACK(d.stack), "telnet"); break;
-    case CONN_TCP:    gtk_stack_set_visible_child_name(GTK_STACK(d.stack), "tcp"); break;
+    case CONN_LOCAL:  gtk_stack_set_visible_child_name(GTK_STACK(d.stack), "local"); break;
     case CONN_SERIAL: gtk_stack_set_visible_child_name(GTK_STACK(d.stack), "serial"); break;
     default:          gtk_stack_set_visible_child_name(GTK_STACK(d.stack), "ssh"); break;
     }
@@ -340,11 +362,11 @@ gboolean connect_dialog_run(GtkWindow *parent, ConnParams *out)
             int pi = pick_index(d.parity);
             out->parity = pi == 1 ? 'E' : pi == 2 ? 'O' : 'N';
             out->stop_bits = pick_index(d.stop_bits) == 1 ? 2 : 1;
+        } else if (g_strcmp0(page, "local") == 0) {
+            out->type = CONN_LOCAL;
         } else {
-            int idx = g_strcmp0(page, "telnet") == 0 ? 1 :
-                      g_strcmp0(page, "tcp") == 0 ? 2 : 0;
-            out->type = idx == 1 ? CONN_TELNET :
-                        idx == 2 ? CONN_TCP : CONN_SSH;
+            int idx = g_strcmp0(page, "telnet") == 0 ? 1 : 0;
+            out->type = idx == 1 ? CONN_TELNET : CONN_SSH;
             out->host = g_strdup(gtk_entry_get_text(GTK_ENTRY(d.host[idx])));
             out->port = (guint16)gtk_spin_button_get_value_as_int(
                 GTK_SPIN_BUTTON(d.port[idx]));

@@ -10,10 +10,10 @@ Windows 版のソースを移植したものではなく、GTK + VTE で新規�
 
 | 機能 | 内容 |
 |---|---|
-| 接続 | SSH (システムの `ssh` を使用、ユーザー名・ポート・秘密鍵指定) / Telnet (最小限の IAC ネゴシエーション) / 生 TCP / シリアルポート (`/dev/ttyUSB*` 等、ボーレート・データ長・パリティ・ストップビット) |
+| 接続 | SSH (システムの `ssh` を使用、ユーザー名・ポート・秘密鍵指定) / Telnet (最小限の IAC ネゴシエーション) / ローカルシェル / シリアルポート (`/dev/ttyUSB*` 等、ボーレート・データ長・パリティ・ストップビット)。複数接続はタブで切り替え |
 | 端末 | VTE による VT100/xterm 互換 (256 色、代替画面、スクロールバック 10000 行、縦スクロールバー) |
 | 操作 | Tera Term 風メニューバー (ファイル/編集/設定/コントロール/ヘルプ)、Ctrl+Shift+C/V でコピー/貼り付け、マウス自動非表示 |
-| ログ | 「ログ記録」で受信データをファイルに保存 (SSH/Telnet/TCP/シリアル全対応) |
+| ログ | 「ログ記録」で受信データをファイルに保存 (全接続種別、タブごとに設定) |
 | シリアル | 切断時の自動再接続、Break 送信 (コントロールメニュー) |
 | 設定 | 前回使った接続先とフォントを `~/.config/tera-term-ubuntu/config.ini` に保存 |
 
@@ -42,8 +42,8 @@ sudo meson install -C build   # /usr/local/bin と .desktop を配置
 ubuntu/
   meson.build
   src/
-    main.c            アプリ本体・ウインドウ・接続の振り分け
-    connect_dialog.c  「新しい接続」ダイアログ (SSH/Telnet/TCP/シリアル)
+    main.c            アプリ本体・ウインドウ・タブ・接続の振り分け
+    connect_dialog.c  「新しい接続」ダイアログ (SSH/Telnet/ローカル/シリアル)
     fd_session.c      fd ↔ VTE のブリッジ + Telnet 最小ネゴシエーション
     serial.c          シリアルポート (termios)
     tcp.c             TCP 接続
@@ -59,6 +59,7 @@ ubuntu/
 - SSH は自前の `VtePty` に `ssh` コマンドを spawn し、その pty マスター
   を fd セッションにするので、パスワード入力・ホスト鍵確認などがそのまま
   使え、受信ログも他の接続と同じ仕組みで取れます。
-- Telnet / 生 TCP はソケット fd、シリアルは termios 設定したデバイス fd。
+- Telnet はソケット fd、シリアルは termios 設定したデバイス fd。
+- 各接続は GtkNotebook のタブで管理し、接続状態はタブごとの `Session` が持つ。
 - シリアル受信はノンブロッキング fd + `g_io_add_watch` で、
   スレッドは使っていません。
