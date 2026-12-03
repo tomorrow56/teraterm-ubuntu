@@ -107,9 +107,10 @@ git config は変えない。今までは `git -c user.name="Devin" -c user.emai
 
 ## 現在の状態 (2026-12-04 時点)
 
-- main の最新は `5373618`。タグは **`v0.1.0` だけ** (ユーザーの指示で古いタグ v0.1.0〜v0.3.5 を全部消し、今の内容を v0.1.0 にした)
-- リリース: <https://github.com/tomorrow56/teraterm-ubuntu/releases/tag/v0.1.0> (deb 添付済み)
-- 次に出す版は **v0.1.1 / v0.2.0** から (消したタグ番号とぶつからないよう注意。v0.2.x / v0.3.x は過去に一度使った)
+- 最新リリースは **`v0.2.0`** (タブ化 + ローカルシェル + pty resize 修正)。タグ v0.1.0, v0.2.0
+- リリース: <https://github.com/tomorrow56/teraterm-ubuntu/releases/tag/v0.2.0> (deb 添付済み)
+- dist/ には `tera-term-ubuntu_0.2.0_amd64.deb` (ローカルの `build-deb.sh` で作成)
+- 次に出す版は **v0.2.1 / v0.3.0** から (v0.3.x は過去に一度使った番号なので注意)
 
 ### できていること
 
