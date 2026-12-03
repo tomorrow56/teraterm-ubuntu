@@ -65,9 +65,8 @@ static void set_status(Session *s, const char *msg)
     }
 }
 
-static void update_menu_state(App *a)
+static void update_menu_state(App *a, Session *s)
 {
-    Session *s = current_session(a);
     gtk_widget_set_sensitive(a->menu_disc,
         s != NULL && s->connected);
     gtk_widget_set_sensitive(a->menu_break,
@@ -112,10 +111,11 @@ static void set_tab_title(Session *s)
     g_free(title);
 }
 
-/* タブ切替・タブ削除後に、見出し・ステータス・メニュー状態を現在タブへ合わせる */
-static void refresh_ui(App *a)
+/* タブ切替・タブ削除後に、見出し・ステータス・メニュー状態を指定タブへ合わせる。
+   GTK3 の switch-page は RUN_LAST なのでハンドラ内で get_current_page を
+   呼ぶと切替前のページが返る。ページは引数から受け取ること。 */
+static void refresh_ui_for(App *a, Session *s)
 {
-    Session *s = current_session(a);
     gtk_label_set_text(a->status,
         s != NULL && s->status_text != NULL ? s->status_text
                                             : "未接続");
@@ -128,7 +128,12 @@ static void refresh_ui(App *a)
     } else {
         gtk_window_set_title(GTK_WINDOW(a->win), "Tera Term Ubuntu");
     }
-    update_menu_state(a);
+    update_menu_state(a, s);
+}
+
+static void refresh_ui(App *a)
+{
+    refresh_ui_for(a, current_session(a));
 }
 
 static void session_disconnect(Session *s)
@@ -169,7 +174,7 @@ static void on_fd_closed(gpointer data)
             set_status(s, "接続が終了しました");
         }
     }
-    update_menu_state(s->app);
+    update_menu_state(s->app, s);
 }
 
 static gboolean serial_reconnect_cb(gpointer data)
@@ -195,7 +200,7 @@ static gboolean serial_reconnect_cb(gpointer data)
                                      s->conn.device, s->conn.baud);
         set_status(s, msg);
         g_free(msg);
-        update_menu_state(s->app);
+        update_menu_state(s->app, s);
         return G_SOURCE_REMOVE;
     }
     s->reconnect_try++;
@@ -224,7 +229,7 @@ static void attach_fd_session(Session *s, int fd, gboolean telnet)
     fd_session_set_on_close(s->fd_sess, on_fd_closed, s);
     fd_session_set_log(s->fd_sess, s->logf);
     s->connected = TRUE;
-    update_menu_state(s->app);
+    update_menu_state(s->app, s);
 }
 
 /* ---- pty spawn: SSH とローカルシェル共通 ---------------------------- */
@@ -377,7 +382,7 @@ static void start_connection(Session *s, const ConnParams *p)
     }
     }
     g_free(msg);
-    update_menu_state(s->app);
+    update_menu_state(s->app, s);
     gtk_widget_grab_focus(GTK_WIDGET(s->term));
 }
 
@@ -427,7 +432,7 @@ static void on_disconnect(GtkWidget *w, gpointer data)
     vte_terminal_reset(s->term, TRUE, TRUE);
     set_tab_title(s);
     set_status(s, "切断しました");
-    update_menu_state(s->app);
+    update_menu_state(s->app, s);
 }
 
 static void on_close_tab(GtkWidget *w, gpointer data)
@@ -865,16 +870,18 @@ static void on_activate(GtkApplication *gapp, gpointer data)
     /* 最初の空タブを作る */
     Session *s = session_new_tab(a);
     set_status(s, "未接続 —「新しい接続」から接続してください");
-    update_menu_state(a);
+    update_menu_state(a, s);
     gtk_widget_show_all(win);
 }
 
-/* switch-page ハンドラ: 見出し・ステータス・メニュー状態を現在タブに合わせる */
+/* switch-page ハンドラ: 切替先のページは引数で受け取る
+   (この時点では get_current_page はまだ切替前を指す) */
 static void on_switch_page(GtkNotebook *nb, GtkWidget *page, guint n,
                            gpointer data)
 {
-    (void)nb; (void)page; (void)n;
-    refresh_ui(data);
+    (void)nb; (void)n;
+    Session *s = g_object_get_data(G_OBJECT(page), "session");
+    refresh_ui_for(data, s);
 }
 
 int main(int argc, char **argv)
