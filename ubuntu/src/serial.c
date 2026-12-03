@@ -1,3 +1,5 @@
+#define _DEFAULT_SOURCE /* cfmakeraw */
+
 #include "serial.h"
 #include "session.h"
 
