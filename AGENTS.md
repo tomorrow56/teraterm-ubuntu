@@ -19,13 +19,15 @@ macOS 上の Devin セッションから、Ubuntu 上の Devin へ作業を引�
 ubuntu/
   meson.build                 ビルド定義 (version はここで管理)
   src/
-    main.c                    App 構造体、ウインドウ、メニューバー、接続の開始/切断、
-                              SSH の pty spawn、シリアル自動再接続、ログ記録
-    connect_dialog.c          「新しい接続」ダイアログ (SSH/Telnet/TCP/シリアル)
+    main.c                    App (ウインドウ共通: notebook/メニュー/ステータス) と
+                              Session (タブごとの接続状態)。メニューバー、接続の開始/切断、
+                              pty spawn (SSH/ローカル共通 spawn_in_pty)、
+                              シリアル自動再接続、ログ記録
+    connect_dialog.c          「新しい接続」ダイアログ (SSH/Telnet/ローカル/シリアル)
                               Pick (MenuButton+Popover)、デバイス一覧、秘密鍵選択
     fd_session.c              fd と VTE をつなぐ FdSession + Telnet の IAC 処理 + ログ出力
     serial.c / serial.h       termios 設定、デバイス列挙 (glob)
-    tcp.c / tcp.h             GSocketClient で接続し fd を dup して返す
+    tcp.c / tcp.h             GSocketClient で接続し fd を dup して返す (Telnet 用)
     config.c                  ~/.config/tera-term-ubuntu/config.ini (GKeyFile)
     session.h                 ConnParams、FdSession API、config API
   data/
@@ -43,16 +45,21 @@ ubuntu/README.md              詳しい README
 
 ## 設計
 
+- **複数接続は GtkNotebook のタブ**。接続状態はタブごとの `Session` (term/fd_sess/pty/conn/logf 等) が持ち、
+  ページ widget の `g_object_set_data_full("session")` で管理。メニューは現在タブに作用する
+  - 未接続タブは次の「新しい接続」で再利用。接続中のタブで新しい接続を選ぶと新タブが足される
 - すべての接続は **FdSession** を通す。
   - 受信: `g_io_add_watch` → (Telnet なら IAC を除く) → `vte_terminal_feed`。ログが有効ならファイルへも書く
   - 送信: VTE の `commit` シグナル → fd に `write`
   - 切断: HUP/ERR で `fd_session_close` → `on_close` コールバック
-- **SSH**: `vte_pty_new_sync` で自分の pty を作り、`vte_pty_spawn_async` で `ssh` を起動。
+- **SSH / ローカル**: `spawn_in_pty` が `vte_pty_new_sync` で自分の pty を作り、
+  `vte_pty_spawn_async` で `ssh` またはログインシェル (`$SHELL` → `pw_shell` → `/bin/bash`) を起動。
   pty マスター fd を FdSession に渡す。
   - **`vte_terminal_set_pty()` は呼ばない**。呼ぶと VTE も pty に書き込み、入力が二重になる (v0.3.2 で直した不具合)
   - spawn 時の環境に `TERM=xterm-256color` / `COLORTERM=truecolor` を入れる。
     GUI から起動すると TERM が無く、リモートが dumb 端末として扱う
-  - 端末サイズ変更は `window-size-changed` → `vte_pty_set_size`
+  - 端末サイズ変更は **`resize-window`** → `vte_pty_set_size`。
+    `window-size-changed` というシグナルは VTE に存在しない (v0.1 まで無効なままだった)
   - 秘密鍵パスの先頭 `~` は自分で展開する (シェルを通さないため)
 - **Telnet**: WILL→DONT、DO→WONT ですべて断る最小実装。SB..SE は読み飛ばす。NAWS などは未対応
 - **シリアル**: `O_NONBLOCK` で open、`cfmakeraw`、フロー制御なし。
@@ -106,8 +113,10 @@ git config は変えない。今までは `git -c user.name="Devin" -c user.emai
 
 ### できていること
 
+- **複数接続のタブ切り替え** (GtkNotebook、タブに閉じるボタン、Ctrl+Shift+N で新しい接続、ファイル→タブを閉じる)
 - SSH (ユーザー名・ポート・秘密鍵。参照ボタンで選べ、隠しファイル表示と `~/.ssh` のショートカット付き)
-- Telnet / 生 TCP / シリアル (ボーレート 9600〜921600、データ長 7/8、パリティ、ストップビット)
+- Telnet / ローカルシェル / シリアル (ボーレート 9600〜921600、データ長 7/8、パリティ、ストップビット)
+  ※ 生 TCP 接続はユーザーの指示で削除し、代わりにローカルシェルにした (2026-12-04)
 - メニューバー: ファイル (新しい接続/ログ記録/切断/終了)、編集 (コピー/貼り付け/すべて選択/画面クリア/スクロールバック消去)、
   設定 (フォント)、コントロール (Break 送信/端末リセット)、ヘルプ (バージョン情報)
 - 縦スクロールバー、スクロールバック 10000 行、Ctrl+Shift+C/V
@@ -126,7 +135,7 @@ git config は変えない。今までは `git -c user.name="Devin" -c user.emai
 - Telnet は NAWS (端末サイズ通知) も TTYPE も無い。断るだけ
 - 文字コードは UTF-8 だけ (Shift_JIS / EUC-JP の変換が無い。VTE の `vte_terminal_set_encoding` は非推奨)
 - 改行コード (CR/CRLF) の送受信設定、ローカルエコー、BS/DEL の切り替えが無い
-- `tcp_connect` は同期接続 (最大 15 秒 UI が止まる)。非同期にしたい
+- `tcp_connect` は同期接続 (最大 15 秒 UI が止まる)。非同期にしたい (Telnet でのみ使用)
 - シリアルの送信は EAGAIN のとき `usleep(1000)` で待つだけ
 - タブや複数ウインドウ、接続リスト (ttpmenu 相当)、TTL マクロ、X/Y/ZMODEM は未実装
   (Mac 版の `macos/Sources/CTeraFile` は C なので、ファイル転送には使えるかもしれない)
