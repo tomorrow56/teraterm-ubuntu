@@ -241,7 +241,7 @@ function(download_libressl)
   set(RENAME_DIR "libressl")
   set(CHECK_FILE "libressl/ChangeLog")
   set(CHECK_FILE_HASH "010e9a5a50d49ba7deb60a9f7cf4ce549a8716874a752a718f06bd068fbbdd37")
-  set(SRC_URL "https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-4.3.3.tar.gz")
+  set(SRC_URL "https://cdn.openbsd.org/pub/OpenBSD/LibreSSL/libressl-4.3.3.tar.gz")
   set(ARC_HASH "ff97c432457f349e6ba3d416ab903bc7468f1436f0f32efe5fff808de292c7b8")
   #   ARC_HASH was picked from https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/SHA256
   set(DOWN_DIR "${CMAKE_CURRENT_LIST_DIR}/download/libressl")
